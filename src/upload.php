@@ -75,4 +75,57 @@ function validateReceiptUpload(array $file): array
     if ($size > receiptMaxBytes()) {
         return $reject('Ukuran nota melebihi 2 MB.');
     }
+
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($tmpName);
+
+    if (!is_string($mime) || !isset(receiptAllowedTypes()[$mime])) {
+        return $reject('Nota harus berupa file JPG atau PNG.');
+    }
+
+    return [
+        'ok' => true,
+        'error' => null,
+        'tmp_name' => $tmpName,
+        'filename' => bin2hex(random_bytes(16)) . '.' . receiptAllowedTypes()[$mime],
+    ];
+}
+
+function handleReceiptUpload(array $file): array
+{
+    $check = validateReceiptUpload($file);
+
+    if ($check['error'] !== null) {
+        return ['path' => null, 'error' => $check['error']];
+    }
+
+    if ($check['tmp_name'] === null || $check['filename'] === null) {
+        return ['path' => null, 'error' => null];
+    }
+
+    if (!is_dir(UPLOAD_PATH) && !mkdir(UPLOAD_PATH, 0775, true) && !is_dir(UPLOAD_PATH)) {
+        return ['path' => null, 'error' => 'Folder uploads tidak dapat ditulis.'];
+    }
+
+    $destination = UPLOAD_PATH . DIRECTORY_SEPARATOR . $check['filename'];
+
+    if (!move_uploaded_file($check['tmp_name'], $destination)) {
+        return ['path' => null, 'error' => 'Nota gagal disimpan. Coba lagi.'];
+    }
+
+    return ['path' => $check['filename'], 'error' => null];
+}
+
+function deleteReceiptFile(string $filename): bool
+{
+    if ($filename === '' || basename($filename) !== $filename || str_contains($filename, '..')) {
+        return false;
+    }
+
+    $path = UPLOAD_PATH . DIRECTORY_SEPARATOR . $filename;
+
+    if (!is_file($path)) {
+        return false;
+    }
+
+    return @unlink($path);
 }
