@@ -77,14 +77,15 @@ function validateExpenseInput(array $input): array
     ];
 }
 
-function createExpense(PDO $pdo, int $userId, array $expense): int
+function createExpense(PDO $pdo, int $userId, array $expense, ?string $receiptPath = null): int
 {
     if ($userId < 1) {
         throw new InvalidArgumentException('A valid user ID is required.');
     }
 
     $statement = $pdo->prepare(
-        'INSERT INTO expenses (user_id, amount, category, expense_date, note) VALUES (:user_id, :amount, :category, :expense_date, :note)'
+        'INSERT INTO expenses (user_id, amount, category, expense_date, note, receipt_path)
+         VALUES (:user_id, :amount, :category, :expense_date, :note, :receipt_path)'
     );
     $statement->execute([
         'user_id' => $userId,
@@ -92,6 +93,7 @@ function createExpense(PDO $pdo, int $userId, array $expense): int
         'category' => $expense['category'],
         'expense_date' => $expense['expense_date'],
         'note' => $expense['note'],
+        'receipt_path' => $receiptPath,
     ]);
 
     return (int) $pdo->lastInsertId();
@@ -100,7 +102,7 @@ function createExpense(PDO $pdo, int $userId, array $expense): int
 function listExpenses(PDO $pdo, int $userId): array
 {
     $statement = $pdo->prepare(
-        'SELECT id, amount, category, expense_date, note, created_at
+        'SELECT id, amount, category, expense_date, note, receipt_path, created_at
          FROM expenses
          WHERE user_id = :user_id
          ORDER BY expense_date DESC, id DESC'
@@ -108,6 +110,21 @@ function listExpenses(PDO $pdo, int $userId): array
     $statement->execute(['user_id' => $userId]);
 
     return $statement->fetchAll();
+}
+
+function getExpenseReceiptPath(PDO $pdo, int $userId, int $expenseId): ?string
+{
+    if ($userId < 1 || $expenseId < 1) {
+        return null;
+    }
+
+    $statement = $pdo->prepare(
+        'SELECT receipt_path FROM expenses WHERE id = :id AND user_id = :user_id'
+    );
+    $statement->execute(['id' => $expenseId, 'user_id' => $userId]);
+    $path = $statement->fetchColumn();
+
+    return is_string($path) && $path !== '' ? $path : null;
 }
 
 function deleteExpense(PDO $pdo, int $userId, int $expenseId): bool
