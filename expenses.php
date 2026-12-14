@@ -7,6 +7,7 @@ require_once __DIR__ . "/src/helpers.php";
 require_once __DIR__ . "/src/db.php";
 require_once __DIR__ . "/src/auth.php";
 require_once __DIR__ . "/src/expenses.php";
+require_once __DIR__ . "/src/upload.php";
 
 require_login();
 
@@ -32,15 +33,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'amount' => is_string($_POST['amount'] ?? null) ? trim($_POST['amount']) : '',
             'category' => is_string($_POST['category'] ?? null) ? $_POST['category'] : '',
             'expense_date' => is_string($_POST['expense_date'] ?? null) ? $_POST['expense_date'] : '',
-            'note' => is_string($_POST['amount'] ?? null) ? $_POST['amount'] : '',
+            'note' => is_string($_POST['note'] ?? null) ? $_POST['note'] : '',
         ];
 
         $result = validateExpenseInput($old);
+        $errors = $result['errors'];
+        $upload = ['path' => null, 'error' => null];
 
-        if ($result['errors'] != []) {
-            $errors = $result['errors'];
-        } else {
-            createExpense($pdo, $userId, $result['data']);
+        if ($errors === []) {
+            $upload = handleReceiptUpload($_FILES['receipt'] ?? []);
+
+            if ($upload['error'] !== null) {
+                $errors['receipt'] = $upload['error'];
+            }
+        }
+
+        if ($errors === []) {
+            createExpense($pdo, $userId, $result['data'], $upload['path']);
             flash('success', 'Pengeluaran berhasil disimpan');
             redirect('expenses.php');
         }
